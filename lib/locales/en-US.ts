@@ -102,6 +102,7 @@ export const messages = {
   watchlistKeepFiles: "Keep files",
   watchlistServices: "On {services}",
   watchlistNeedsAcquire: "To queue",
+  watchlistOnList: "On the list",
   watchlistKeeperAcquire: "Acquire anyway",
   watchlistKeeperAcquireConfirm: "Acquire to local library?",
   watchlistInLibrary: "In Library",
