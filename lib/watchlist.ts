@@ -61,7 +61,7 @@ export function parseWatchlistSection(value: unknown): WatchlistSection {
 
 export function filterItems(items: WatchlistItem[], view: WatchlistView): WatchlistItem[] {
   if (view === "covered") return items.filter((i) => !i.shouldAcquire && !i.inLibrary);
-  // Acquire success leaves shouldAcquire set; that Title is already on *arr (ADR 0007).
+  // Legacy rows may still have shouldAcquire after Acquire; treat those as *arr path too.
   if (view === "library") return items.filter((i) => i.inLibrary || i.shouldAcquire);
   return items;
 }
@@ -282,6 +282,8 @@ export async function addTitle(
       const acq = await (deps.acquire ?? noopAcquire)(title, opts);
       if (!acq.ok) return { ok: false, error: acq.error };
       acquired = true;
+      // Acquire puts the Title on *arr (monitored) — In Library per glossary.
+      inLibrary = true;
     } else if (title.kind === "tv" && seasons.length > 0) {
       const acq = await (deps.acquire ?? noopAcquire)(title, opts);
       if (!acq.ok) return { ok: false, error: acq.error };
@@ -394,6 +396,25 @@ export async function syncJellyfinWatched(
   }
   if (marked > 0) await putItems(store, next);
   return { ok: true, marked, alreadyWatched, noMatch };
+}
+
+/**
+ * Refresh In Library from *arr. Promotes Watchlist Items already on Radarr/Sonarr
+ * (including Acquire rows stuck with shouldAcquire). Never demotes.
+ */
+export async function syncArrLibrary(store: Store, titles: Title[]): Promise<number> {
+  if (titles.length === 0) return 0;
+  const hits = new Set(titles.map((t) => `${t.kind}:${t.tmdbId}`));
+  const items = await listItems(store);
+  let promoted = 0;
+  const next = items.map((item) => {
+    if (item.inLibrary) return item;
+    if (!hits.has(`${item.title.kind}:${item.title.tmdbId}`)) return item;
+    promoted += 1;
+    return { ...item, inLibrary: true, shouldAcquire: false };
+  });
+  if (promoted > 0) await putItems(store, next);
+  return promoted;
 }
 
 /**

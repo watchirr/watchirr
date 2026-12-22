@@ -21,7 +21,9 @@ import {
   parseWatchlistSection,
   parseWatchlistView,
   removeTitle,
+  saveItem,
   sectionItems,
+  syncArrLibrary,
   syncJellyfinWatched,
   type CoverageLookup,
   type WatchlistItem,
@@ -258,8 +260,8 @@ test("rent/buy only or no Paid Service hit → should Acquire and acquire port r
   assert.equal(result.ok, true);
   if (!result.ok) return;
   assert.equal(result.acquired, true);
-  assert.equal(result.item.shouldAcquire, true);
-  assert.equal(result.item.inLibrary, false);
+  assert.equal(result.item.shouldAcquire, false);
+  assert.equal(result.item.inLibrary, true);
   assert.deepEqual(result.item.services, []);
   assert.deepEqual(calls, [{ tmdbId: 1396, quality: 7, seasons: [1, 2] }]);
 
@@ -707,10 +709,14 @@ test("keeperAcquire: uncovered item (shouldAcquire: true) → error, Acquire not
     year: 2018,
     posterPath: null,
   };
-  await addTitle(store, uncovered, {
-    coverage: async () => ({ ok: true, services: [] }),
-    inLibrary: async () => ({ ok: true, inLibrary: false }),
-    acquire: async () => ({ ok: true }),
+  // Legacy stuck row: Acquire already ran, flags never flipped.
+  await saveItem(store, {
+    title: uncovered,
+    services: [],
+    shouldAcquire: true,
+    inLibrary: false,
+    watched: false,
+    addedAt: Date.now(),
   });
   const calls: number[] = [];
   const result = await keeperAcquire(store, 10003, "movie", {
@@ -808,6 +814,50 @@ test("Remove keep files skips *arr drop; re-add does not Acquire while In Librar
   if (!again.ok) return;
   assert.equal(again.acquired, false);
   assert.deepEqual(acquires, []);
+});
+
+test("syncArrLibrary promotes stuck Acquire rows already on *arr", async () => {
+  const stuck = {
+    tmdbId: 30001,
+    kind: "movie" as const,
+    name: "I Play Rocky",
+    year: 2026,
+    posterPath: null,
+  };
+  const covered = {
+    tmdbId: 30002,
+    kind: "movie" as const,
+    name: "Still Streaming",
+    year: 2024,
+    posterPath: null,
+  };
+  await saveItem(store, {
+    title: stuck,
+    services: [],
+    shouldAcquire: true,
+    inLibrary: false,
+    watched: false,
+    addedAt: Date.now(),
+  });
+  await saveItem(store, {
+    title: covered,
+    services: [{ id: 8, name: "Netflix" }],
+    shouldAcquire: false,
+    inLibrary: false,
+    watched: false,
+    addedAt: Date.now(),
+  });
+
+  const promoted = await syncArrLibrary(store, [stuck]);
+  assert.equal(promoted, 1);
+  assert.equal((await findItem(store, 30001, "movie"))?.inLibrary, true);
+  assert.equal((await findItem(store, 30001, "movie"))?.shouldAcquire, false);
+  assert.equal((await findItem(store, 30002, "movie"))?.inLibrary, false);
+
+  const again = await syncArrLibrary(store, [stuck, covered]);
+  assert.equal(again, 1);
+  assert.equal((await findItem(store, 30002, "movie"))?.inLibrary, true);
+  assert.equal(await syncArrLibrary(store, []), 0);
 });
 
 test("importLibraryTitles adds In Library Items without coverage or Acquire", async () => {

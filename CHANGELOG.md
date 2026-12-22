@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.10]
+
+- Watchlist shows **In Library** after Acquire; Titles already on Radarr/Sonarr that were stuck on **To queue** refresh on the list
+
 ## [1.0.9]
 
 - Fix Jellyfin 12 authentication: settings probes and watched sync send a MediaBrowser token (Jellyfin 12 rejects the legacy header)
