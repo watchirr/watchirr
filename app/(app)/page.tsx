@@ -10,6 +10,7 @@ import { MarkWatched } from "./mark-watched";
 import { RemoveItem } from "./remove-item";
 import { watchlistHref } from "./watchlist-path";
 import { access, currentLocale, currentTitleKind } from "@/lib/http";
+import { listRadarrLibrary, listSonarrLibrary } from "@/lib/arr";
 import { probeArr, type ArrLists } from "@/lib/connect";
 import { jellyfinProgress } from "@/lib/jellyfin";
 import { messages, type Messages } from "@/lib/locale";
@@ -34,6 +35,7 @@ import {
   parseWatchlistView,
   sectionCounts,
   sectionItems,
+  syncArrLibrary,
   syncJellyfinWatched,
   type WatchlistItem,
   type WatchlistSection,
@@ -145,6 +147,14 @@ export default async function WatchlistPage({
   const params = await searchParams;
   const settings = await getSettings(store);
   await syncJellyfinWatched(store, { progress: jellyfinProgress(settings) });
+  const [movies, series] = await Promise.all([
+    listRadarrLibrary(settings),
+    listSonarrLibrary(settings),
+  ]);
+  await syncArrLibrary(store, [
+    ...(movies.ok ? movies.titles : []),
+    ...(series.ok ? series.titles : []),
+  ]);
 
   const paid = settings.paidServiceIds.length;
   const view = parseWatchlistView(params.view, paid);
