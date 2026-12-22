@@ -542,16 +542,21 @@ test("arrDrop series DELETEs with deleteFiles; not In Library skips DELETE", asy
 });
 
 test("parseRadarrMovies maps Titles and skips missing TMDB id", () => {
-  const { titles, skippedNoTmdb } = parseRadarrMovies([
-    { title: "Fight Club", tmdbId: 550, year: 1999 },
+  const { titles, downloaded, skippedNoTmdb } = parseRadarrMovies([
+    { title: "Fight Club", tmdbId: 550, year: 1999, hasFile: true },
     { title: "No TMDB", year: 2000 },
     { title: "Pulp Fiction", tmdbId: 680, year: 1994, originalTitle: "Pulp Fiction" },
+    { title: "Shrek 5", tmdbId: 421892, year: 2027, hasFile: false },
     { tmdbId: 0, title: "Zero id" },
   ]);
   assert.equal(skippedNoTmdb, 2);
   assert.deepEqual(titles, [
     { tmdbId: 550, kind: "movie", name: "Fight Club", year: 1999, posterPath: null },
     { tmdbId: 680, kind: "movie", name: "Pulp Fiction", year: 1994, posterPath: null },
+    { tmdbId: 421892, kind: "movie", name: "Shrek 5", year: 2027, posterPath: null },
+  ]);
+  assert.deepEqual(downloaded, [
+    { tmdbId: 550, kind: "movie", name: "Fight Club", year: 1999, posterPath: null },
   ]);
 });
 
@@ -572,6 +577,7 @@ test("listRadarrLibrary GETs /api/v3/movie and surfaces unreachable", async () =
   assert.deepEqual(listed.titles, [
     { tmdbId: 550, kind: "movie", name: "Fight Club", year: 1999, posterPath: null },
   ]);
+  assert.deepEqual(listed.downloaded, []);
 
   const down = await listRadarrLibrary(settings, async () => ({ error: "unreachable" }));
   assert.deepEqual(down, { ok: false, error: "arr-unreachable" });
@@ -586,8 +592,8 @@ test("listRadarrLibrary GETs /api/v3/movie and surfaces unreachable", async () =
 });
 
 test("parseSonarrSeries maps TV Titles and skips missing TMDB id", () => {
-  const { titles, skippedNoTmdb } = parseSonarrSeries([
-    { title: "Breaking Bad", tmdbId: 1396, year: 2008 },
+  const { titles, downloaded, skippedNoTmdb } = parseSonarrSeries([
+    { title: "Breaking Bad", tmdbId: 1396, year: 2008, statistics: { episodeFileCount: 62 } },
     { title: "TVDB only", tvdbId: 81189, year: 2008 },
     { title: "The Wire", tmdbId: 1438, year: 2002, originalTitle: "The Wire" },
     { tmdbId: 0, title: "Zero id" },
@@ -596,6 +602,9 @@ test("parseSonarrSeries maps TV Titles and skips missing TMDB id", () => {
   assert.deepEqual(titles, [
     { tmdbId: 1396, kind: "tv", name: "Breaking Bad", year: 2008, posterPath: null },
     { tmdbId: 1438, kind: "tv", name: "The Wire", year: 2002, posterPath: null },
+  ]);
+  assert.deepEqual(downloaded, [
+    { tmdbId: 1396, kind: "tv", name: "Breaking Bad", year: 2008, posterPath: null },
   ]);
 });
 
@@ -616,6 +625,7 @@ test("listSonarrLibrary GETs /api/v3/series and surfaces unreachable", async () 
   assert.deepEqual(listed.titles, [
     { tmdbId: 1396, kind: "tv", name: "Breaking Bad", year: 2008, posterPath: null },
   ]);
+  assert.deepEqual(listed.downloaded, []);
 
   const down = await listSonarrLibrary(settings, async () => ({ error: "unreachable" }));
   assert.deepEqual(down, { ok: false, error: "arr-unreachable" });

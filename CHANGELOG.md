@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.11]
+
+- Watchlist shows **In Library** only when Radarr/Sonarr has the file; Titles still waiting to download show **On the list**
+
 ## [1.0.10]
 
 - Watchlist shows **In Library** after Acquire; Titles already on Radarr/Sonarr that were stuck on **To queue** refresh on the list

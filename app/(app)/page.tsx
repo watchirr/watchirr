@@ -61,14 +61,27 @@ function arrFail(t: Messages, error: string): string {
   return t.searchAddFailed;
 }
 
-function statusLine(item: WatchlistItem, t: Messages): { text: string; tone: string } {
+function titleKeyOf(item: WatchlistItem): string {
+  return `${item.title.kind}:${item.title.tmdbId}`;
+}
+
+function statusLine(
+  item: WatchlistItem,
+  t: Messages,
+  downloadedMovies: Set<string> | null,
+  downloadedSeries: Set<string> | null,
+): { text: string; tone: string } {
   if (item.watched) return { text: t.watchlistWatched, tone: "sub tone-ok" };
-  if (item.inLibrary) return { text: t.watchlistInLibrary, tone: "sub tone-ok" };
-  if (item.shouldAcquire) return { text: t.watchlistNeedsAcquire, tone: "sub tone-warn" };
-  return {
-    text: t.watchlistServices.replace("{services}", item.services.map((s) => s.name).join(", ")),
-    tone: "sub tone-ok",
-  };
+  const downloaded = item.title.kind === "movie" ? downloadedMovies : downloadedSeries;
+  const hasFile = downloaded ? downloaded.has(titleKeyOf(item)) : item.inLibrary;
+  if (hasFile) return { text: t.watchlistInLibrary, tone: "sub tone-ok" };
+  if (item.services.length > 0 && !item.inLibrary && !item.shouldAcquire) {
+    return {
+      text: t.watchlistServices.replace("{services}", item.services.map((s) => s.name).join(", ")),
+      tone: "sub tone-ok",
+    };
+  }
+  return { text: t.watchlistOnList, tone: "sub" };
 }
 
 function ItemActions({
@@ -155,6 +168,12 @@ export default async function WatchlistPage({
     ...(movies.ok ? movies.titles : []),
     ...(series.ok ? series.titles : []),
   ]);
+  const downloadedMovies = movies.ok
+    ? new Set(movies.downloaded.map((t) => `movie:${t.tmdbId}`))
+    : null;
+  const downloadedSeries = series.ok
+    ? new Set(series.downloaded.map((t) => `tv:${t.tmdbId}`))
+    : null;
 
   const paid = settings.paidServiceIds.length;
   const view = parseWatchlistView(params.view, paid);
@@ -287,7 +306,7 @@ export default async function WatchlistPage({
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
-                    <span className={statusLine(featured, t).tone}>{statusLine(featured, t).text}</span>
+                    <span className={statusLine(featured, t, downloadedMovies, downloadedSeries).tone}>{statusLine(featured, t, downloadedMovies, downloadedSeries).text}</span>
                     <PublicRatingSlots ratings={ratingsFor(featured)} t={t} />
                     <ItemActions item={featured} view={view} section={section} t={t} radarr={settings.radarr} radarrLists={radarrLists} />
                   </span>
@@ -299,7 +318,7 @@ export default async function WatchlistPage({
                     <TitleRail label={t.watchlistAlsoInSection} prevLabel={t.railPrev} nextLabel={t.railNext}>
                       {rail.map((item) => {
                         const hit = item.title;
-                        const status = statusLine(item, t);
+                        const status = statusLine(item, t, downloadedMovies, downloadedSeries);
                         return (
                           <li key={`${hit.kind}-${hit.tmdbId}`}>
                             <div className="rail-card">

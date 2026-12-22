@@ -104,6 +104,7 @@ export const messages = {
   watchlistKeepFiles: "Manter arquivos",
   watchlistServices: "Em {services}",
   watchlistNeedsAcquire: "Na fila",
+  watchlistOnList: "Na lista",
   watchlistKeeperAcquire: "Baixar mesmo assim",
   watchlistKeeperAcquireConfirm: "Baixar para biblioteca local?",
   watchlistInLibrary: "Na biblioteca",
